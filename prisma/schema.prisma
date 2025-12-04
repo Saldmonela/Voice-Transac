@@ -1,0 +1,44 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+
+
+model Transaction {
+  id        String   @id @default(uuid())
+  type      String   // SALE, PURCHASE, DEBT_ADD, DEBT_PAYMENT
+  amount    Float
+  createdAt DateTime @default(now())
+  rawText   String?
+  items     Item[]
+  debt      Debt?
+}
+
+model Item {
+  id            String      @id @default(uuid())
+  name          String
+  quantity      Float
+  unit          String?
+  pricePerUnit  Float
+  totalPrice    Float
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String
+}
+
+model Debt {
+  id            String      @id @default(uuid())
+  debtorName    String
+  amount        Float
+  status        String      // UNPAID, PAID
+  notes         String?
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String      @unique
+}
