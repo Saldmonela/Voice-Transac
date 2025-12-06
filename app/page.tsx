@@ -10,7 +10,6 @@ export default function Home() {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ sales: 0, purchases: 0, profit: 0, activeDebt: 0, activeDebtors: 0 });
-  const [lastTranscript, setLastTranscript] = useState<string>("");
 
   const fetchData = async () => {
     setLoading(true);
@@ -34,7 +33,6 @@ export default function Home() {
             activeDebtors: summary.activeDebtors || 0,
           });
         } else {
-          // Fallback to client-side calculation when summary API fails
           calculateStats(data);
         }
       }
@@ -58,81 +56,78 @@ export default function Home() {
 
     let sales = 0;
     let purchases = 0;
+    let activeDebt = 0;
+    let debtors = new Set();
 
-    data.forEach((t) => {
-      if (!isToday(t.createdAt)) return;
-      if (t.type === 'SALE') sales += Number(t.amount) || 0;
-      if (t.type === 'PURCHASE') purchases += Number(t.amount) || 0;
+    data.forEach((tx) => {
+      if (isToday(tx.createdAt)) {
+        if (tx.type === 'SALE') sales += tx.amount;
+        if (tx.type === 'PURCHASE') purchases += tx.amount;
+        if (tx.type === 'DEBT_ADD') {
+          activeDebt += tx.amount;
+          if (tx.debt?.debtorName) debtors.add(tx.debt.debtorName);
+        }
+        if (tx.type === 'DEBT_PAYMENT') activeDebt -= tx.amount;
+      }
     });
 
-    setStats((prev) => ({
-      ...prev,
+    setStats({
       sales,
       purchases,
       profit: sales - purchases,
-    }));
+      activeDebt,
+      activeDebtors: debtors.size,
+    });
   };
 
   useEffect(() => {
     fetchData();
   }, []);
 
-  const handleVoiceSuccess = (result: any) => {
-    if (result?.parsed_text) setLastTranscript(result.parsed_text);
-    // Optimistically update or re-fetch
-    // alert(result.message); // Optional feedback
+  const handleVoiceSuccess = () => {
     fetchData();
   };
 
-  const handleParsed = (text: string) => {
-    setLastTranscript(text || "");
-  };
+  const today = new Date();
+  const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
   return (
-    <main className="min-h-screen bg-gray-50 max-w-md mx-auto shadow-2xl relative">
+    <main className="min-h-screen bg-gradient-to-b from-blue-50 to-white pb-40">
       {/* Header */}
-      <header className="bg-blue-600 text-white p-6 rounded-b-3xl shadow-md">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <div className="bg-white/20 p-2 rounded-lg">
-              <Store className="text-white" size={24} />
+      <header className="bg-gradient-to-br from-blue-600 to-blue-700 p-4 pb-10 rounded-b-[2rem] shadow-lg">
+        <div className="flex justify-between items-start mb-4">
+          <div className="flex items-center gap-2 text-white">
+            <div className="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+              <Store size={24} />
             </div>
             <div>
-              <h1 className="text-xl font-bold">Kasir Suara</h1>
+              <h1 className="text-lg font-bold">Kasir Suara</h1>
               <p className="text-blue-100 text-xs">Asisten UMKM Cerdas</p>
             </div>
           </div>
-          <div className="text-right">
-            <p className="text-xs text-blue-100">Hari ini</p>
-            <p className="font-bold text-lg">{new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+          <div className="text-right text-white">
+            <p className="text-blue-100 text-xs">Hari ini</p>
+            <p className="text-lg font-bold">{dayNames[today.getDay()]}, {today.getDate()} {monthNames[today.getMonth()]}</p>
           </div>
         </div>
 
-        {/* Summary Card */}
-        <div className="mt-4">
-           <SummaryCard stats={stats} />
-        </div>
+        {/* Summary Cards - using stats object */}
+        <SummaryCard stats={stats} />
       </header>
 
       {/* Content */}
       <div className="p-4 -mt-6 space-y-3">
-        {lastTranscript ? (
-          <div className="rounded-2xl border border-blue-100 bg-white p-3 text-xs text-slate-700 shadow-sm">
-            <div className="font-semibold text-blue-700">Teks terakhir (voice/OCR/ketik)</div>
-            <div className="whitespace-pre-wrap break-words text-slate-800">{lastTranscript}</div>
-          </div>
-        ) : null}
-        <TransactionList transactions={transactions} loading={loading} />
+        <TransactionList 
+          transactions={transactions} 
+          loading={loading} 
+          onDelete={() => fetchData()} 
+          onDeleteAll={() => fetchData()}
+        />
       </div>
 
       {/* Mic Button */}
-      <MicButton onSuccess={handleVoiceSuccess} onParsedText={handleParsed} />
-      {lastTranscript ? (
-        <div className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 max-w-xs rounded-2xl bg-slate-900/90 px-4 py-3 text-[11px] text-white shadow-2xl border border-blue-200">
-          <div className="text-[10px] font-semibold text-blue-200 uppercase tracking-wide">Teks terakhir</div>
-          <div className="whitespace-pre-wrap break-words text-slate-50">{lastTranscript}</div>
-        </div>
-      ) : null}
+      <MicButton onSuccess={handleVoiceSuccess} />
     </main>
   );
 }

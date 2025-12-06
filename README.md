@@ -78,4 +78,106 @@ Kasir Suara adalah asisten keuangan berbasis suara untuk UMKM (Warung, Pedagang 
 
 ---
 
+## 🎙️ Realtime STT (Speech-to-Text) - WebSocket Mode
+
+Fitur baru yang in-development: **Live Transcription** dengan streaming real-time via WebSocket.
+
+### Arsitektur
+
+```
+[Browser Mic] --> [WebSocket Client] --> [WS Server :8080] --> [STT Provider]
+                                                  |
+                                                  v
+                                        [interim/final transcripts]
+                                                  |
+                                                  v
+                                         [/api/parse-text]
+```
+
+### Setup Realtime STT
+
+1. **Install Dependencies**
+
+   ```bash
+   npm install
+   ```
+
+2. **Start WebSocket Server** (Terminal 1)
+
+   ```bash
+   npm run ws:dev
+   ```
+
+   Server akan berjalan di `ws://localhost:8080`
+
+3. **Start Next.js App** (Terminal 2)
+
+   ```bash
+   npm run dev
+   ```
+
+4. **Environment Variable (opsional)**
+   Tambahkan di `.env`:
+   ```env
+   NEXT_PUBLIC_WS_URL="ws://localhost:8080"
+   ```
+
+### Cara Menggunakan
+
+Gunakan komponen `<MicLiveTranscribe />` di halaman:
+
+```tsx
+import { MicLiveTranscribe } from "@/components/MicLiveTranscribe";
+
+export default function VoicePage() {
+  return (
+    <div className="p-4 h-screen">
+      <MicLiveTranscribe />
+    </div>
+  );
+}
+```
+
+### WebSocket Messages
+
+**Client to Server:**
+
+```json
+// Start recording
+{ "type": "control", "action": "start" }
+
+// Send audio chunk
+{ "type": "chunk", "data": "<base64 audio>" }
+
+// End phrase (silence detected)
+{ "type": "control", "action": "end_phrase" }
+
+// Stop recording
+{ "type": "control", "action": "stop" }
+```
+
+**Server to Client:**
+
+```json
+// Interim transcript (while speaking)
+{ "type": "interim", "text": "jual mie instan" }
+
+// Final transcript (phrase complete)
+{ "type": "final", "text": "jual mie instan 2 bungkus 3500" }
+
+// Error
+{ "type": "error", "error": "Connection failed" }
+```
+
+### TODO: Real STT Integration
+
+Cari komentar `// TODO` di `server/ws-server.ts` untuk integrasi:
+
+- OpenAI Realtime API
+- Google Cloud Speech-to-Text
+- Whisper Streaming
+- Deepgram
+
+---
+
 **Hackathon Project - 7 Days Challenge**
